@@ -7,12 +7,13 @@
     - Open Disk Management and unassign any drive letters for the two Linux partitions.
     - For MSI computers, use the MSI Dragon Centre to set battery charging limits.
     - Also open power management and turn off all hibernate options. Then, open PowerShell with administrative rights, and [run](https://learn.microsoft.com/en-us/troubleshoot/windows-client/deployment/disable-and-re-enable-hibernation) `powercfg.exe /hibernate off`. This will prevent Windows from blocking write access to drives when logged in to Linux.
+1.  Back up SSH keys (`~/.ssh`) if necessary, ensure web browsers are backed up or synchronised, and back up necessary files from `/home`.
 1.  Create a live USB of Pop!_OS.
 1.  Boot from the live USB.
 1.  Select language, locale, keyboard input language, and keyboard layout.
 1.  Select Custom (Advanced) install.
-1.  Create partitions for Pop!_OS:
-    - 1 GB fat32 partition for `/boot/efi`
+1.  Create partitions for Pop!_OS (format the partitions if necessary):
+    - 4 GB fat32 partition for `/boot/efi`
     - 4 GB linux-swap partition for `swap`
     - ext4 partition for `/`
     - ext4 partition for `/home` (optional)
@@ -23,7 +24,7 @@
 1.  Assign Windows to the boot menu:
     - Boot Pop!_OS.
     - Launch a terminal.
-    - Run `lsblk` to identify the Windows EFI partition and the new boot partition created when installing Pop!_OS.
+    - Run `lsblk` or the Disks utility to identify the Windows EFI partition (e.g. `nvme0n1p1`) and the new boot partition created when installing Pop!_OS.
     - Mount the Windows EFI partition: `sudo mount /dev/nvme0n1p1 /mnt`.
     - Copy the Microsoft boot folder into the Pop!_OS boot partition: `sudo cp -ax /mnt/EFI/Microsoft /boot/efi/EFI/`.
     - Make the boot menu appear by modifying the loader (`sudo nano /boot/efi/loader/loader.conf`) and adding a new line with a timeout (e.g. `timeout 5`).
@@ -39,8 +40,10 @@ Configure disk mount options:
 
 In a terminal, run `echo "$UID"` to find the user ID.
 In Disks, click on the desired partition and click the gear icon (additional partition options) and go to edit mount options.
-Set it to mount at system startup and identify as `dev/disk/by-label`.
-Append `uid=$UID` to the mount options to [allow deleted files to be moved to trash](https://askubuntu.com/a/1093032).
+Set it to mount at system startup.
+Append `uid=$UID` to the mount options to [allow deleted files to be moved to trash](https://askubuntu.com/a/1093032), i.e. `nosuid,nodev,nofail,x-gvfs-show,uid=1000`.
+
+If there are issues mounting the Windows partition, it may be necessary to [fix it first](https://unix.stackexchange.com/a/763185). Run `sudo dmesg`; if it says that the volume is dirty and "force" flag is not set, run `sudo ntfsfix -d /dev/nvme0n1px`.
 
 Configure mouse and touchpad:
 
@@ -52,12 +55,23 @@ Configure power settings:
 
 Go to Settings > Power and set the Power Button Behaviour to Suspend.
 
+Install useful packages:in 
+
+```sh
+sudo apt update
+sudo apt upgrade
+sudo apt install code keepassxc steam-installer fastfetch
+sudo apt autoremove
+```
+
+Install useful applets from the store: Caffeine, Clipboard Manager, ...
+
 [Copy Windows fonts](https://wiki.archlinux.org/title/Microsoft_fonts):
 
 ```sh
 mkdir ~/.local/share/fonts
 # mount the Windows partition
-cd /media/nithiya/Windows/Fonts
+cd /run/media/nithiya/Windows/Fonts
 cp arial*.ttf georgia*.ttf segoeui*.ttf segui*.ttf symbol.ttf times*.ttf webdings.ttf wingding.ttf ~/.local/share/fonts/
 fc-cache --force
 ```
@@ -75,7 +89,8 @@ Install a font that supports powerlines, e.g. Fira Code.
 
 ```sh
 cd /var/lib/locales/supported.d
-sudo rm ar de es fr it ja pt ru zh-hans zh-hant
+ls  # list locales
+sudo rm ar de es fr it ja pt ru zh-hans zh-hant  # remove unnecessary locales, if applicable
 sudo nano en  # comment out unnecessary locales
 sudo locale-gen  # regenerate
 ```
@@ -86,10 +101,11 @@ Set the desired language, e.g. English (United Kingdom), and regional format, e.
 Uninstall unnecessary languages:
 
 ```sh
+# sudo apt install wbritish wirish
 sudo apt remove wamerican wbrazilian wfrench witalian wngerman wogerman wportuguese wspanish wswiss
 ```
 
-Uninstall unnecessary packages:
+[NOT NEEDED FOR 26.04] Uninstall unnecessary packages:
 
 ```sh
 sudo apt remove geary kdeconnect
@@ -100,20 +116,11 @@ Uninstall unnecessary LibreOffice languages:
 
 ```sh
 dpkg -l | grep libreoffice*  # find packages to remove
-sudo apt purge libreoffice-help-de libreoffice-help-es libreoffice-help-fr libreoffice-help-it libreoffice-help-ja libreoffice-help-pt libreoffice-help-pt-br libreoffice-help-ru libreoffice-help-zh-cn libreoffice-help-zh-tw libreoffice-l10n-ar libreoffice-l10n-de libreoffice-l10n-en-za libreoffice-l10n-es libreoffice-l10n-fr libreoffice-l10n-it libreoffice-l10n-ja libreoffice-l10n-pt libreoffice-l10n-pt-br libreoffice-l10n-ru libreoffice-l10n-zh-cn libreoffice-l10n-zh-tw
+# sudo apt install libreoffice-help-common libreoffice-help-en-gb libreoffice-l10n-en-gb
+sudo apt purge libreoffice-help-de libreoffice-help-en-us libreoffice-help-es libreoffice-help-fr libreoffice-help-it libreoffice-help-ja libreoffice-help-pt libreoffice-help-pt-br libreoffice-help-ru libreoffice-help-zh-cn libreoffice-help-zh-tw libreoffice-l10n-ar libreoffice-l10n-de libreoffice-l10n-en-za libreoffice-l10n-es libreoffice-l10n-fr libreoffice-l10n-it libreoffice-l10n-ja libreoffice-l10n-pt libreoffice-l10n-pt-br libreoffice-l10n-ru libreoffice-l10n-zh-cn libreoffice-l10n-zh-tw
 ```
 
-[Configure GTK themes](https://wiki.archlinux.org/title/Uniform_look_for_Qt_and_GTK_applications):
-
-Install the following:
-
-```sh
-sudo apt install qt5ct breeze-icon-theme
-```
-
-Launch the Qt5 Settings app and configure the style, font, and icon theme.
-
-[Install Firefox Developer Edition](https://askubuntu.com/a/584704):
+[Install Firefox Developer Edition](https://askubuntu.com/a/584704) with [Ubuntu Make](https://github.com/ubuntu/ubuntu-make):
 
 ```sh
 sudo add-apt-repository ppa:lyzardking/ubuntu-make
@@ -121,21 +128,16 @@ sudo apt update && sudo apt install ubuntu-make
 umake web firefox-dev
 ```
 
-[Install VSCodium](https://vscodium.com/):
-
-```sh
-wget -qO - https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg | gpg --dearmor | sudo dd of=/usr/share/keyrings/vscodium-archive-keyring.gpg
-echo 'deb [ signed-by=/usr/share/keyrings/vscodium-archive-keyring.gpg ] https://download.vscodium.com/debs vscodium main' | sudo tee /etc/apt/sources.list.d/vscodium.list
-sudo apt update && sudo apt install codium
-```
+[Install VSCodium](https://vscodium.com/): [CHECK LATEST INSTALLATION INSTRUCTIONS ON WEBSITE]
 
 Configure [SSH](https://docs.gitlab.com/ee/user/ssh.html) and Git:
+
+[RESTORE THE BACKED UP SSH KEYS TO ~/.ssh PRIOR TO RUNNING THE FOLLOWING]
 
 ```sh
 ls -al ~/.ssh
 eval $(ssh-agent)
 ssh-add
-ssh-keygen -t ed25519 -C "name@email.com"
 git config --global user.name "Nithiya Streethran"
 git config --global user.email "name@email.com"
 git config --global commit.gpgsign true
@@ -151,8 +153,12 @@ Set the launcher icon and symlink:
 ```sh
 cd ~/opt/zotero
 ./set_launcher_icon
-ln -s "$PWD/zotero.desktop" ~/.local/share/applications/
+cp /opt/zotero/zotero.desktop ~/.local/share/applications/zotero.desktop
+cd ~/.local/share/applications/
+nano zotero.desktop
 ```
+
+Replace the exec with `Exec=bash -c "/home/nithiya/opt/zotero/zotero -url %U"` and save `zotero.desktop`.
 
 [Install TeX Live](https://tug.org/texlive/):
 
@@ -185,5 +191,16 @@ gem install bundler
 [Use a custom hosts file](https://github.com/stevenblack/hosts):
 
 ```sh
-sudo curl --output /etc/hosts https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+# sudo curl --output /etc/hosts https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+sudo curl --output /etc/hosts https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling-porn/hosts
 ```
+
+[Configure GTK themes](https://wiki.archlinux.org/title/Uniform_look_for_Qt_and_GTK_applications):
+
+[NOT NEEDED FOR 26.04] Install the following:
+
+```sh
+sudo apt install qt5ct breeze-icon-theme
+```
+
+Launch the Qt5 Settings app and configure the style, font, and icon theme.
